@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reto de los viernes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade honesto, directo, para 4º ESO un viernes a última hora
+   IDEA: el panel de "splits" de un cronómetro de speedrun: cada misión es un split que se pone verde o rojo
+   PICTURE: el propio tablero de misiones, grande, con la puntuación gigante al lado
+   COLOUR and TYPE: carbón #121519, verde split #3ddc84, rojo #ff5d5d, oro récord #ffc83d; Chakra Petch + Inter
+   LAYOUT: cabecera corta, zona de subida + marcador, tablero de splits a todo el ancho */
+:root{color-scheme:dark;--bg:#121519;--panel:#1b1f25;--line:#2a3039;--ink:#f1f3f6;--mute:#9aa3af;--ok:#3ddc84;--ko:#ff5d5d;--gold:#ffc83d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Chakra Petch",Inter,sans-serif}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
+.top h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05}
+.top h1 b{color:var(--gold)}
+.top p{margin:4px 0 0;color:var(--mute)}
+.chip{font-size:14px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:4px 12px;white-space:nowrap}
+</style>
+<header class="band top">
+  <div>
+    <h1>Reto de los <b>viernes</b></h1>
+    <p>Sube tu documento y comprueba qué misiones has superado. Si completas las 10, consigues <b style="color:var(--gold)">+1 punto en la nota</b>.</p>
+  </div>
+  <span class="chip">¿Qué ordenador me compro? · Digitalización 4º ESO</span>
+</header>
+
+<style>
+.run{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.run{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+label.f{display:block;font-weight:600;margin-bottom:6px}
+input[type=text]{width:100%;font:16px Inter,sans-serif;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#0e1114;color:var(--ink);min-height:44px}
+input[type=text]:focus,.drop:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.drop{margin-top:14px;border:2px dashed #3a424d;border-radius:12px;padding:22px 16px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.drop:hover,.drop.on{border-color:var(--gold);background:#1f242b}
+.drop strong{display:block;font-size:18px}
+.drop span{color:var(--mute);font-size:14px}
+.how{margin:14px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+.how b{color:var(--ink);font-weight:600}
+.msg{margin-top:10px;min-height:22px;font-size:14px;color:var(--ko)}
+.score{display:flex;flex-direction:column;justify-content:center;text-align:center}
+.score .num{font-size:clamp(64px,10vw,112px);line-height:1;color:var(--ink)}
+.score .num small{font-size:.35em;color:var(--mute)}
+.score .st{margin-top:8px;font-weight:600;color:var(--mute)}
+.score .meta{margin-top:6px;font-size:14px;color:var(--mute)}
+.bar{height:10px;border-radius:99px;background:#0e1114;margin-top:16px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .5s}
+</style>
+<section class="band run">
+  <div class="card">
+    <label class="f" for="name">Tu nombre y apellidos</label>
+    <input type="text" id="name" autocomplete="name" placeholder="Escribe tu nombre antes de subir el documento">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Subir documento .docx">
+      <strong>Suelta aquí tu documento .docx</strong>
+      <span>o pulsa para elegirlo</span>
+    </div>
+    <input type="file" id="file" accept=".docx" hidden>
+    <div class="msg" id="msg" role="status"></div>
+    <ol class="how">
+      <li>En Google Docs: <b>Archivo → Descargar → Microsoft Word (.docx)</b>.</li>
+      <li>Sube aquí el archivo descargado.</li>
+      <li>Corrige lo que salga en rojo, descarga de nuevo y vuelve a subirlo.</li>
+    </ol>
+  </div>
+  <div class="card score">
+    <div class="num" id="pts">–<small> / 10</small></div>
+    <div class="st" id="st">Esperando tu documento</div>
+    <div class="meta" id="meta">Misiones obligatorias superadas · Bonus y Jefe final son voluntarios</div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+</section>
+
+<style>
+.win{display:none;margin:0 auto;max-width:1240px;padding:0 max(5vw,16px)}
+.win.show{display:block;animation:pop .5s ease-out}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+.win div{background:var(--gold);color:#1a1405;border-radius:14px;padding:22px 24px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+.win h2{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05}
+.win p{margin:0;font-weight:600;font-size:18px}
+</style>
+<section class="win" id="win" aria-live="polite">
+  <div><h2>¡Misión cumplida! +1 en la nota</h2><p id="wintxt"></p></div>
+</section>
+
+<style>
+.splits{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.splits>li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 16px;border-top:1px solid var(--line);background:var(--panel)}
+.splits>li:first-child{border-top:0}
+.splits>li.extra{background:#171a20}
+.ico{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-family:"Chakra Petch",sans-serif;font-weight:700;background:#0e1114;color:var(--mute);border:1px solid var(--line)}
+.ok .ico{background:var(--ok);color:#06210f;border-color:var(--ok)}
+.ko .ico{background:var(--ko);color:#2a0606;border-color:var(--ko)}
+.nm{font-weight:600}
+.dt{font-size:14px;color:var(--mute);margin-top:2px}
+.ko .dt{color:#ffb3b3}
+.dt ul{margin:4px 0 0;padding-left:18px}
+.pt{font-size:13px;white-space:nowrap;color:var(--mute)}
+.ok .pt{color:var(--ok)}
+.data{margin-top:6px;font-size:14px;color:var(--ink)}
+.data span{color:var(--mute)}
+.note{margin-top:16px;font-size:14px;color:var(--mute)}
+</style>
+<section class="band">
+  <ol class="splits" id="splits"></ol>
+  <p class="note">El tablero comprueba el formato. La profesora revisará además el historial de versiones del documento y que los datos de la misión 9 sean los de tu ordenador.</p>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+/* Corrector del Speedrun ofimático: recibe los XML del .docx y devuelve las misiones evaluadas */
+function corregir(files, DP) {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const parse = s => new DP().parseFromString(s, 'application/xml');
+  const doc = parse(files['word/document.xml']);
+  const kids = (el, name) => { const o = []; for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 1 && n.localName === name) o.push(n); return o; };
+  const kid = (el, name) => el ? kids(el, name)[0] || null : null;
+  const val = el => el ? (el.getAttributeNS(W, 'val') || el.getAttribute('w:val')) : null;
+  const all = (el, name) => Array.from(el.getElementsByTagNameNS(W, name));
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  const isOn = el => el !== null && !['0', 'false', 'off'].includes(String(val(el)));
+  const fillOf = el => el ? (el.getAttributeNS(W, 'fill') || el.getAttribute('w:fill') || '').toLowerCase() : '';
+  const realFill = f => f && f !== 'auto' && f !== 'ffffff' && f !== 'transparent';
+
+  // Estilos: id -> nombre
+  const styleName = {};
+  if (files['word/styles.xml']) {
+    for (const s of all(parse(files['word/styles.xml']), 'style')) {
+      const id = s.getAttributeNS(W, 'styleId') || s.getAttribute('w:styleId');
+      styleName[id] = norm(val(kid(s, 'name')) || id || '');
+    }
+  }
+  const styleOf = p => { const id = val(kid(kid(p, 'pPr'), 'pStyle')); return id ? (styleName[id] || norm(id)) : ''; };
+
+  // Numeración: numId -> formato del nivel 0
+  const numFmt = {};
+  if (files['word/numbering.xml']) {
+    const nd = parse(files['word/numbering.xml']);
+    const abs = {};
+    for (const a of all(nd, 'abstractNum')) {
+      const id = a.getAttributeNS(W, 'abstractNumId') || a.getAttribute('w:abstractNumId');
+      const lvl = kids(a, 'lvl')[0];
+      abs[id] = lvl ? val(kid(lvl, 'numFmt')) : null;
+    }
+    for (const n of all(nd, 'num')) {
+      const id = n.getAttributeNS(W, 'numId') || n.getAttribute('w:numId');
+      numFmt[id] = abs[val(kid(n, 'abstractNumId'))];
+    }
+  }
+
+  // Enlaces
+  const rels = {};
+  if (files['word/_rels/document.xml.rels']) {
+    for (const r of Array.from(parse(files['word/_rels/document.xml.rels']).getElementsByTagName('Relationship')))
+      rels[r.getAttribute('Id')] = r.getAttribute('Target') || '';
+  }
+
+  // Párrafos con mapa de formato por carácter
+  const paras = [];
+  for (const p of all(doc, 'p')) {
+    const inTable = (() => { for (let a = p.parentNode; a; a = a.parentNode) if (a.localName === 'tbl') return true; return false; })();
+    const pPr = kid(p, 'pPr');
+    const pRpr = kid(pPr, 'rPr');
+    const numPr = kid(pPr, 'numPr');
+    const numId = numPr ? val(kid(numPr, 'numId')) : null;
+    const chars = [];
+    const links = [];
+    for (const r of all(p, 'r')) {
+      const rPr = kid(r, 'rPr');
+      const pick = n => kid(rPr, n);
+      const props = {
+        b: isOn(pick('b')),
+        i: isOn(pick('i')),
+        mark: realFill(fillOf(pick('shd'))) || (pick('highlight') && val(pick('highlight')) !== 'none') ? (fillOf(pick('shd')) || val(pick('highlight'))) : '',
+        color: (val(pick('color')) || '').toLowerCase()
+      };
+      let link = null;
+      if (r.parentNode.localName === 'hyperlink') link = rels[r.parentNode.getAttributeNS(R, 'id') || r.parentNode.getAttribute('r:id')] || '';
+      for (const t of all(r, 't')) {
+        if (link !== null) links.push({ text: t.textContent, url: link });
+        for (const ch of t.textContent) chars.push({ ch, ...props });
+      }
+      for (const _ of all(r, 'tab')) chars.push({ ch: ' ', ...props });
+    }
+    const text = chars.map(c => c.ch).join('');
+    paras.push({
+      text, n: norm(text), inTable, chars, links,
+      style: styleOf(p),
+      fmt: numId && numId !== '0' ? (numFmt[numId] || 'decimal') : null,
+      jc: val(kid(pPr, 'jc')) || '',
+      pItalic: isOn(kid(pRpr, 'i'))
+    });
+  }
+  const body = paras.filter(p => !p.inTable);
+  const find = key => body.find(p => p.n.includes(norm(key)));
+  const findStart = key => body.find(p => p.n.startsWith(norm(key)));
+  // ¿Toda la frase tiene la propiedad?
+  const covers = (p, phrase, test) => {
+    if (!p) return false;
+    const low = p.chars.map(c => c.ch.toLowerCase()).join('');
+    const i = low.indexOf(phrase.toLowerCase());
+    if (i < 0) return false;
+    return p.chars.slice(i, i + phrase.length).filter(c => c.ch.trim()).every(test);
+  };
+  const res = [];
+  const add = (id, nombre, pts, fallos, extra) => res.push({ id, nombre, pts, ok: fallos.length === 0, fallos, extra });
+
+  // 1. Portada
+  {
+    const f = [];
+    const t = find('que ordenador me compro'), s = find('guia rapida para');
+    if (!t || t.style !== 'title') f.push('La primera línea no tiene el estilo «Título».');
+    if (!s || s.style !== 'subtitle') f.push('La segunda línea no tiene el estilo «Subtítulo».');
+    add('1', 'Portada', 1, f);
+  }
+  // 2. Secciones
+  {
+    const keys = ['antes de mirar precios', 'preguntas que debes hacerte', 'los componentes clave', 'pasos para comprar bien', 'errores tipicos', 'el ordenador de mi aula'];
+    const mal = keys.map((k, i) => { const p = find(k); return p && /heading ?1/.test(p.style) ? null : String(i + 1); }).filter(Boolean);
+    add('2', 'Secciones', 1, mal.length ? [`Sin estilo «Título 1» en la${mal.length > 1 ? 's secciones' : ' sección'} ${mal.join(', ')}.`] : []);
+  }
+  // 3. Viñetas
+  {
+    const f = [];
+    const s2 = ['lo voy a llevar', 'que programas necesito', 'cual es mi presupuesto'].map(find);
+    if (!s2.every(p => p && p.fmt === 'bullet')) f.push('La lista de la sección 2 no tiene viñetas en todas sus líneas.');
+    const s6 = ['sistema operativo', 'procesador', 'memoria ram', 'sirve para estudiar'].map(k => body.find(p => p.n.replace(/^¿/, '').startsWith(k)));
+    if (!s6.every(p => p && p.fmt === 'bullet')) f.push('La lista de la sección 6 no tiene viñetas en todas sus líneas.');
+    add('3', 'Viñetas', 1, f);
+  }
+  // 4. Listas numeradas
+  {
+    const f = [];
+    const isNum = p => p && p.fmt && p.fmt !== 'bullet' && p.fmt !== 'none';
+    if (!['define el uso', 'compara al menos', 'lee opiniones', 'comprueba la garantia'].map(find).every(isNum)) f.push('La lista de la sección 4 no está numerada entera.');
+    if (!['fijarse solo', 'elegir un disco', 'olvidar el sistema', 'no revisar la bateria'].map(find).every(isNum)) f.push('La lista de la sección 5 no está numerada entera.');
+    add('4', 'Listas numeradas', 1, f);
+  }
+  // 5. Tabla
+  {
+    const f = [];
+    const tbls = all(doc, 'tbl');
+    const tbl = tbls.find(t => norm(t.textContent).includes('componente')) || tbls[0];
+    if (!tbl) f.push('No hay ninguna tabla. Usa Insertar → Tabla.');
+    else {
+      const rows = kids(tbl, 'tr');
+      const cols = rows.length ? kids(rows[0], 'tc').length : 0;
+      if (rows.length !== 5 || cols !== 3) f.push(`La tabla tiene ${rows.length} filas y ${cols} columnas; deben ser 5 filas y 3 columnas.`);
+      const filled = rows.slice(1).every(r => kids(r, 'tc').every(c => c.textContent.trim().length));
+      if (!filled) f.push('Hay celdas vacías en la tabla.');
+      if (body.some(p => p.n.startsWith('procesador (cpu) -') || p.n.startsWith('componente -'))) f.push('Siguen en el texto las líneas con guiones: bórralas.');
+      if (rows.length) {
+        const head = kids(rows[0], 'tc');
+        const blue = head.every(c => { const h = fillOf(kid(kid(c, 'tcPr'), 'shd')); if (!realFill(h) || h.length !== 6) return false; const [r, g, b] = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); return b > r + 40 && b >= g; });
+        if (!blue) f.push('Las celdas del encabezado no tienen el fondo azul.');
+        const runs = head.flatMap(c => all(c, 'r'));
+        const txt = runs.filter(r => r.textContent.trim());
+        if (!txt.length || !txt.every(r => isOn(kid(kid(r, 'rPr'), 'b')))) f.push('El texto del encabezado no está en negrita.');
+        const white = txt.length && txt.every(r => { const c = (val(kid(kid(r, 'rPr'), 'color')) || '').toLowerCase(); if (c.length !== 6) return false; return [0, 2, 4].every(i => parseInt(c.substr(i, 2), 16) > 220); });
+        if (!white) f.push('El texto del encabezado no es blanco.');
+      }
+    }
+    add('5', 'Tabla', 2, f);
+  }
+  // 6. Destacar
+  {
+    const f = [];
+    const frases = ['Fijarse solo en el precio', 'Elegir un disco HDD', 'Olvidar el sistema operativo', 'No revisar la batería'];
+    const sinNegrita = frases.filter(fr => !covers(find(fr), fr, c => c.b));
+    if (sinNegrita.length) f.push(`Falta la negrita en: ${sinNegrita.map(s => '«' + s + '»').join(', ')}.`);
+    const fr = 'Comprar el equipo más caro no siempre es la mejor decisión';
+    if (!covers(find('comprar el equipo mas caro'), fr, c => c.mark)) f.push('La frase final de la sección 1 no está resaltada entera.');
+    add('6', 'Destacar', 1, f);
+  }
+  // 7. Enlace
+  {
+    const ok = paras.some(p => p.links.some(l => /ocu/i.test(l.text) && /ocu\.org/i.test(l.url)));
+    const otro = paras.some(p => p.links.some(l => /ocu/i.test(l.text)));
+    add('7', 'Enlace', 1, ok ? [] : [otro ? 'La palabra «OCU» tiene un enlace, pero no lleva a www.ocu.org.' : 'La palabra «OCU» no tiene enlace.']);
+  }
+  // 8. Alineación
+  {
+    const f = [];
+    const just = p => p && (p.jc === 'both' || p.jc === 'distribute');
+    if (!just(find('antes de entrar en una tienda'))) f.push('El párrafo de la sección 1 no está justificado.');
+    if (!just(find('para comparar modelos'))) f.push('El párrafo de la OCU no está justificado.');
+    const q = find('el mejor ordenador no es el mas caro');
+    if (!q || q.jc !== 'center') f.push('La frase final no está centrada.');
+    if (!q || !q.chars.filter(c => c.ch.trim()).every(c => c.i)) f.push('La frase final no está entera en cursiva.');
+    add('8', 'Alineación', 1, f);
+  }
+  // 9. Mi ordenador
+  {
+    const f = [];
+    const datos = [];
+    const etiquetas = [['Sistema operativo', 'sistema operativo'], ['Procesador', 'procesador'], ['Memoria RAM', 'memoria ram'], ['¿Sirve para estudiar?', 'sirve para estudiar']];
+    for (const [et, k] of etiquetas) {
+      const p = body.find(x => x.n.replace(/^¿/, '').startsWith(k));
+      if (!p) { f.push(`No encuentro la línea «${et}».`); continue; }
+      const idx = p.text.search(/[:?]/);
+      const ans = idx >= 0 ? p.text.slice(idx + 1).trim() : '';
+      datos.push([et, ans]);
+      if (!ans || /dato real|tu respuesta/i.test(ans)) { f.push(`Falta tu dato en «${et}».`); continue; }
+      if (!covers(p, ans, c => c.b)) f.push(`Tu respuesta en «${et}» no está en negrita.`);
+      if (k === 'memoria ram' && !/\d/.test(ans)) f.push('La memoria RAM debe llevar una cantidad (por ejemplo, en GB).');
+      if (k === 'sirve para estudiar' && ans.split(/\s+/).length < 6) f.push('Razona más tu respuesta sobre si el equipo sirve para estudiar.');
+    }
+    add('9', 'Mi ordenador', 2, f, datos);
+  }
+  // 10. Firma
+  {
+    const f = [];
+    const footers = Object.keys(files).filter(k => /^word\/footer\d*\.xml$/.test(k)).map(k => files[k]);
+    const xml = footers.join('');
+    const fdoc = footers.map(parse);
+    const text = fdoc.map(d => all(d, 't').map(t => t.textContent).join(' ')).join(' ').trim();
+    const hasPage = /PAGE/.test(fdoc.map(d => all(d, 'instrText').map(t => t.textContent).join(' ')).join(' ')) || /w:instr="\s*PAGE/i.test(xml);
+    if (!footers.length) f.push('No hay pie de página.');
+    else {
+      const name = text.replace(/\d+/g, '').replace(/elaborado por:?/i, '').trim();
+      if (name.split(/\s+/).filter(w => /\p{L}{2,}/u.test(w)).length < 2 || /nombre y apellidos/i.test(name)) f.push('El pie de página no tiene tu nombre y apellidos.');
+      if (!hasPage) f.push('El pie de página no tiene número de página (Insertar → Números de página).');
+    }
+    add('10', 'Firma', 1, f);
+  }
+  // Bonus: faltas
+  {
+    const t = norm(body.map(p => p.text).join(' '));
+    const quedan = [['elejir', 'elejir'], ['ace trabajos', ' ace trabajos'], ['bideo', 'bideo']].filter(([, k]) => t.includes(k)).length;
+    add('B', 'Bonus · Faltas', 1, quedan ? [`Quedan ${quedan} de 3 faltas de ortografía por corregir.`] : []);
+  }
+  // Jefe final: índice
+  {
+    const instr = all(doc, 'instrText').map(t => t.textContent).join(' ') + ' ' + all(doc, 'fldSimple').map(e => e.getAttributeNS(W, 'instr') || e.getAttribute('w:instr')).join(' ');
+    const gal = all(doc, 'docPartGallery').map(val).join(' ');
+    const ok = /\bTOC\b/.test(instr) || /table of contents/i.test(gal);
+    add('J', 'Jefe final · Índice', 1, ok ? [] : ['No hay índice (Insertar → Índice).']);
+  }
+  return res;
+}
+
+const MIS = [
+  ['1','Portada','Título y subtítulo con sus estilos',1],
+  ['2','Secciones','Los seis títulos con estilo Título 1',1],
+  ['3','Viñetas','Listas con viñetas en las secciones 2 y 6',1],
+  ['4','Listas numeradas','Secciones 4 y 5',1],
+  ['5','Tabla','5 filas × 3 columnas, encabezado azul, negrita y blanco',2],
+  ['6','Destacar','Negritas de la sección 5 y resaltado de la sección 1',1],
+  ['7','Enlace','«OCU» enlaza a www.ocu.org',1],
+  ['8','Alineación','Párrafos justificados y frase final centrada en cursiva',1],
+  ['9','Mi ordenador','Datos reales de tu equipo, en negrita y razonados',2],
+  ['10','Firma','Pie de página con tu nombre y número de página',1],
+  ['B','Bonus · Faltas','Reto voluntario: corrige las 3 faltas de ortografía escondidas',1],
+  ['J','Jefe final · Índice','Reto voluntario: índice al principio del documento',1]
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let intentos = 0;
+function pintar(res) {
+  const by = {}; (res || []).forEach(r => by[r.id] = r);
+  $('splits').innerHTML = MIS.map(([id, nm, desc, pts]) => {
+    const r = by[id];
+    const cls = (r ? (r.ok ? 'ok' : 'ko') : '') + (/[BJ]/.test(id) ? ' extra' : '');
+    const icon = r ? (r.ok ? '✓' : '✗') : esc(id);
+    let dt = r && !r.ok ? '<ul>' + r.fallos.map(f => '<li>' + esc(f) + '</li>').join('') + '</ul>' : esc(desc);
+    if (r && r.extra && r.extra.some(d => d[1])) dt += '<div class="data">' + r.extra.map(([k, v]) => '<span>' + esc(k) + ':</span> ' + esc(v || '—')).join(' · ') + '</div>';
+    const tag = /[BJ]/.test(id) ? 'Voluntaria' : '';
+    return `<li class="${cls}"><div class="ico">${icon}</div><div><div class="nm">${/[BJ]/.test(id) ? '' : esc(id) + '. '}${esc(nm)}</div><div class="dt">${dt}</div></div><div class="pt">${tag}</div></li>`;
+  }).join('');
+}
+pintar();
+async function corregirArchivo(file) {
+  $('msg').textContent = '';
+  const nombre = $('name').value.trim();
+  if (!nombre) { $('msg').textContent = 'Escribe primero tu nombre y apellidos.'; $('name').focus(); return; }
+  if (!/\.docx$/i.test(file.name)) { $('msg').textContent = 'El archivo tiene que ser .docx (Archivo → Descargar → Microsoft Word).'; return; }
+  try {
+    const zip = await JSZip.loadAsync(file);
+    const files = {};
+    for (const n of Object.keys(zip.files)) if (/\.(xml|rels)$/.test(n)) files[n] = await zip.files[n].async('string');
+    if (!files['word/document.xml']) throw new Error('sin document.xml');
+    const res = corregir(files, DOMParser);
+    intentos++;
+    pintar(res);
+    const oblig = res.filter(r => /^\d+$/.test(r.id));
+    const hechas = oblig.filter(r => r.ok).length;
+    $('pts').innerHTML = hechas + '<small> / ' + oblig.length + '</small>';
+    $('bar').style.width = (hechas / oblig.length * 100) + '%';
+    const hora = new Date().toLocaleTimeString('es-ES');
+    $('meta').textContent = `Intento ${intentos} · ${hora}`;
+    if (hechas === oblig.length) {
+      $('st').textContent = '¡Todas las misiones obligatorias superadas!';
+      $('wintxt').textContent = `${nombre} · ${hora} · Enseña esta pantalla a tu profesora`;
+      $('win').classList.add('show');
+    } else {
+      $('st').textContent = 'Misiones obligatorias superadas';
+      $('win').classList.remove('show');
+    }
+  } catch (e) {
+    $('msg').textContent = 'No he podido leer el archivo. Descárgalo otra vez desde Google Docs como .docx.';
+  }
+}
+const drop = $('drop'), inp = $('file');
+drop.addEventListener('click', () => inp.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
+inp.addEventListener('change', () => { if (inp.files[0]) corregirArchivo(inp.files[0]); inp.value = ''; });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) corregirArchivo(f); });
+}
+</script>
+</body>
+</html>
