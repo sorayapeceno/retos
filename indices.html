@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comprobador de índices</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade honesto, directo, para 4º ESO un viernes a última hora
+   IDEA: el panel de "splits" de un cronómetro de speedrun: cada misión es un split que se pone verde o rojo
+   PICTURE: el propio tablero de misiones, grande, con la puntuación gigante al lado
+   COLOUR and TYPE: carbón #121519, verde split #3ddc84, rojo #ff5d5d, oro récord #ffc83d; Chakra Petch + Inter
+   LAYOUT: cabecera corta, zona de subida + marcador, tablero de splits a todo el ancho */
+:root{color-scheme:dark;--bg:#121519;--panel:#1b1f25;--line:#2a3039;--ink:#f1f3f6;--mute:#9aa3af;--ok:#3ddc84;--ko:#ff5d5d;--gold:#ffc83d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Chakra Petch",Inter,sans-serif}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
+.top h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05}
+.top h1 b{color:var(--gold)}
+.top p{margin:4px 0 0;color:var(--mute)}
+.chip{font-size:14px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:4px 12px;white-space:nowrap}
+</style>
+<header class="band top">
+  <div>
+    <h1>Comprobador de <b>índices</b></h1>
+    <p>Sube tu guía y comprueba si tu índice y tus números de página están bien hechos.</p>
+  </div>
+  <span class="chip">Guía de seguridad digital · Digitalización 4º ESO</span>
+</header>
+
+<style>
+.run{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.run{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+label.f{display:block;font-weight:600;margin-bottom:6px}
+input[type=text]{width:100%;font:16px Inter,sans-serif;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#0e1114;color:var(--ink);min-height:44px}
+input[type=text]:focus,.drop:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.drop{margin-top:14px;border:2px dashed #3a424d;border-radius:12px;padding:22px 16px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.drop:hover,.drop.on{border-color:var(--gold);background:#1f242b}
+.drop strong{display:block;font-size:18px}
+.drop span{color:var(--mute);font-size:14px}
+.how{margin:14px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+.how b{color:var(--ink);font-weight:600}
+.msg{margin-top:10px;min-height:22px;font-size:14px;color:var(--ko)}
+.score{display:flex;flex-direction:column;justify-content:center;text-align:center}
+.score .num{font-size:clamp(64px,10vw,112px);line-height:1;color:var(--ink)}
+.score .num small{font-size:.35em;color:var(--mute)}
+.score .st{margin-top:8px;font-weight:600;color:var(--mute)}
+.score .meta{margin-top:6px;font-size:14px;color:var(--mute)}
+.bar{height:10px;border-radius:99px;background:#0e1114;margin-top:16px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .5s}
+</style>
+<section class="band run">
+  <div class="card">
+    <label class="f" for="name">Tu nombre y apellidos</label>
+    <input type="text" id="name" autocomplete="name" placeholder="Escribe tu nombre antes de subir el documento">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Subir documento .docx">
+      <strong>Suelta aquí tu documento .docx</strong>
+      <span>o pulsa para elegirlo</span>
+    </div>
+    <input type="file" id="file" accept=".docx" hidden>
+    <div class="msg" id="msg" role="status"></div>
+    <ol class="how">
+      <li>En Google Docs: <b>Archivo → Descargar → Microsoft Word (.docx)</b>.</li>
+      <li>Sube aquí el archivo descargado.</li>
+      <li>Corrige lo que salga en rojo, descarga de nuevo y vuelve a subirlo.</li>
+    </ol>
+  </div>
+  <div class="card score">
+    <div class="num" id="pts">–<small> / 10</small></div>
+    <div class="st" id="st">Esperando tu documento</div>
+    <div class="meta" id="meta">Misiones obligatorias superadas · El reto de la portada es voluntario</div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+</section>
+
+<style>
+.gate{max-width:1240px;margin:0 auto 16px;padding:16px 20px;border-radius:14px;background:var(--ko);color:#2a0606;font-weight:600;width:calc(100% - 2*max(5vw,16px))}
+.win{display:none;margin:0 auto;max-width:1240px;padding:0 max(5vw,16px)}
+.win.show{display:block;animation:pop .5s ease-out}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+.win div{background:var(--gold);color:#1a1405;border-radius:14px;padding:22px 24px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+.win h2{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05}
+.win p{margin:0;font-weight:600;font-size:18px}
+</style>
+<p class="gate" id="gate" role="alert" hidden></p>
+<section class="win" id="win" aria-live="polite">
+  <div><h2>¡Tarea superada!</h2><p id="wintxt"></p></div>
+</section>
+
+<style>
+.splits{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.splits>li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 16px;border-top:1px solid var(--line);background:var(--panel)}
+.splits>li:first-child{border-top:0}
+.splits>li.extra{background:#171a20}
+.ico{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-family:"Chakra Petch",sans-serif;font-weight:700;background:#0e1114;color:var(--mute);border:1px solid var(--line)}
+.ok .ico{background:var(--ok);color:#06210f;border-color:var(--ok)}
+.ko .ico{background:var(--ko);color:#2a0606;border-color:var(--ko)}
+.nm{font-weight:600}
+.dt{font-size:14px;color:var(--mute);margin-top:2px}
+.ko .dt{color:#ffb3b3}
+.dt ul{margin:4px 0 0;padding-left:18px}
+.pt{font-size:13px;white-space:nowrap;color:var(--mute)}
+.ok .pt{color:var(--ok)}
+.data{margin-top:6px;font-size:14px;color:var(--ink)}
+.data span{color:var(--mute)}
+.note{margin-top:16px;font-size:14px;color:var(--mute)}
+</style>
+<section class="band">
+  <ol class="splits" id="splits"></ol>
+  <p class="note">El comprobador revisa el formato de tu archivo. La profesora revisará además el historial de versiones de tu documento en Classroom.</p>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+/* Comprobador de índices: recibe los XML del .docx y devuelve las misiones evaluadas */
+function corregirIndice(files, DP) {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const parse = s => new DP().parseFromString(s, 'application/xml');
+  const xml = files['word/document.xml'];
+  const doc = parse(xml);
+  const kids = (el, name) => { const o = []; if (!el) return o; for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 1 && n.localName === name) o.push(n); return o; };
+  const kid = (el, name) => kids(el, name)[0] || null;
+  const val = el => el ? (el.getAttributeNS(W, 'val') || el.getAttribute('w:val')) : null;
+  const all = (el, name) => Array.from(el.getElementsByTagNameNS(W, name));
+  const ZW = /[​‌‍⁠﻿]/g;
+  const norm = s => s.replace(ZW, '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  const MARCA = '​‌‍⁠​‍';
+
+  const styleName = {};
+  if (files['word/styles.xml']) for (const s of all(parse(files['word/styles.xml']), 'style')) {
+    const id = s.getAttributeNS(W, 'styleId') || s.getAttribute('w:styleId');
+    styleName[id] = norm(val(kid(s, 'name')) || id || '');
+  }
+  const styleOf = p => { const id = val(kid(kid(p, 'pPr'), 'pStyle')); return id ? (styleName[id] || norm(id)) : ''; };
+  const level = st => /^(heading|titulo|título) ?1$/.test(st) ? 1 : /^(heading|titulo|título) ?2$/.test(st) ? 2 : /^(heading|titulo|título) ?3$/.test(st) ? 3 : 0;
+
+  // Recorrido en orden con contador de páginas
+  const body = kid(doc.documentElement, 'body');
+  const paras = [];
+  let page = 1;
+  const isTocSdt = sdt => { const g = all(sdt, 'docPartGallery').map(val).join(' '); return /table of contents/i.test(g) || all(sdt, 'instrText').some(t => /\bTOC\b/.test(t.textContent)); };
+  let tocFound = false, tocPage = null;
+  const walkP = (p, inToc, inTable) => {
+    const pPr = kid(p, 'pPr');
+    if (pPr && kid(pPr, 'pageBreakBefore') && val(kid(pPr, 'pageBreakBefore')) !== '0' && val(kid(pPr, 'pageBreakBefore')) !== 'false') page++;
+    let text = '', first = null;
+    const visit = node => {
+      for (let n = node.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType !== 1) continue;
+        if (n.localName === 'br' && (n.getAttributeNS(W, 'type') || n.getAttribute('w:type')) === 'page') page++;
+        else if (n.localName === 't') { if (n.textContent.replace(ZW, '').trim() && first === null) first = page; text += n.textContent; }
+        else if (n.localName === 'tab') text += '\t';
+        else if (n.localName !== 'pPr' && n.localName !== 'rPr') visit(n);
+      }
+    };
+    visit(p);
+    const numPr = kid(pPr, 'numPr');
+    paras.push({ text, n: norm(text), page: first === null ? page : first, lvl: inToc ? 0 : level(styleOf(p)), style: styleOf(p), inToc, inTable, list: !!(numPr && val(kid(numPr, 'numId')) !== '0') });
+    const sect = kid(pPr, 'sectPr');
+    if (sect && val(kid(sect, 'type')) !== 'continuous') page++;
+  };
+  const walk = (el, inToc, inTable) => {
+    for (let n = el.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType !== 1) continue;
+      if (n.localName === 'p') walkP(n, inToc, inTable);
+      else if (n.localName === 'sdt') { const t = isTocSdt(n); if (t && !tocFound) { tocFound = true; tocPage = page; } walk(kid(n, 'sdtContent') || n, inToc || t, inTable); }
+      else if (n.localName === 'tbl') { for (const tr of kids(n, 'tr')) for (const tc of kids(tr, 'tc')) walk(tc, inToc, true); }
+    }
+  };
+  walk(body, false, false);
+  if (!tocFound && /instrText[^>]*>\s*TOC/.test(xml)) tocFound = true;
+
+  const content = paras.filter(p => !p.inToc);
+  const heads = content.filter(p => p.lvl === 1 || p.lvl === 2);
+  const tocEntries = paras.filter(p => p.inToc && p.n).map(p => {
+    const m = p.text.replace(ZW, '').match(/^(.*?)[\s.\t]*(\d+)\s*$/s);
+    return m ? { t: norm(m[1]), num: +m[2] } : { t: norm(p.text), num: null };
+  });
+  const find = k => content.find(p => p.n.includes(norm(k)));
+
+  const H1 = ['Contraseñas seguras', 'Verificación en dos pasos', 'Phishing y estafas', 'Copias de seguridad', 'Redes sociales', 'Actualizaciones', 'Mi compromiso digital'];
+  const H2 = ['Cómo crear una contraseña fuerte', 'Gestores de contraseñas', 'Qué es', 'Cómo activarla', 'Cómo reconocerlas', 'Qué hacer si caes', 'Privacidad del perfil', 'Qué no publicar', 'La regla 3-2-1', 'Copias en la nube', 'Por qué actualizar', 'Actualizaciones automáticas'];
+  const findHead = (k, lvl) => content.find(p => p.n === norm(k) || (p.lvl === lvl && p.n === norm(k))) || content.find(p => p.n === norm(k));
+
+  const res = [];
+  const add = (id, nombre, fallos, extra) => res.push({ id, nombre, ok: fallos.length === 0, fallos, extra });
+
+  // 0. Tu copia original
+  {
+    const f = [];
+    const marca = content.some(p => p.text.includes(MARCA));
+    const google = /w:rsidR="00000000"/.test(xml) || /w14:paraId="0000/.test(xml);
+    if (!google) f.push('Este archivo no se ha descargado desde Google Docs. Descárgalo con Archivo → Descargar → Microsoft Word (.docx).');
+    else if (!marca) f.push('Este documento no procede de tu copia del documento base. Trabaja sobre la copia que te da Classroom.');
+    add('0', 'Tu copia de Classroom', f);
+  }
+  // 1. Portada
+  {
+    const f = [];
+    const t = find('guia de seguridad digital para la familia');
+    if (!t || t.style !== 'title') f.push('El título de la portada no tiene el estilo «Título».');
+    const e = find('elaborada por');
+    const nombre = e ? e.text.replace(ZW, '').split(':').slice(1).join(':').trim() : '';
+    if (!e || !nombre || /escribe aqu/i.test(nombre) || nombre.split(/\s+/).length < 2) f.push('Escribe tu nombre y apellidos en «Elaborada por».');
+    const h1 = content.find(p => p.lvl === 1);
+    if (t && (h1 && h1.page === t.page || tocFound && tocPage === t.page)) f.push('La portada debe quedarse sola en la página 1: añade un salto de página después.');
+    add('1', 'Portada', f, nombre ? [['Nombre', nombre]] : null);
+  }
+  // 2. Títulos 1
+  {
+    const mal = H1.filter(k => { const p = findHead(k, 1); return !p || p.lvl !== 1; });
+    add('2', 'Títulos de sección', mal.length ? [`Sin estilo «Título 1»: ${mal.map(s => '«' + s + '»').join(', ')}.`] : []);
+  }
+  // 3. Títulos 2
+  {
+    const mal = H2.filter(k => { const p = findHead(k, 2); return !p || p.lvl !== 2; });
+    add('3', 'Subapartados', mal.length ? [mal.length > 4 ? `Faltan ${mal.length} subapartados con estilo «Título 2».` : `Sin estilo «Título 2»: ${mal.map(s => '«' + s + '»').join(', ')}.`] : []);
+  }
+  // 4. Saltos de página
+  {
+    const f = [];
+    const h1s = content.filter(p => p.lvl === 1);
+    const malos = [];
+    h1s.forEach(h => {
+      const i = content.indexOf(h);
+      const prev = content.slice(0, i).reverse().find(p => p.n);
+      if (prev && prev.page === h.page) malos.push(h.text.replace(ZW, '').trim());
+    });
+    if (!h1s.length) f.push('Primero pon los títulos de sección con «Título 1».');
+    else if (malos.length) f.push(`No empiezan en página nueva: ${malos.map(s => '«' + s + '»').join(', ')}. Usa Ctrl + Intro antes de cada una.`);
+    add('4', 'Saltos de página', f);
+  }
+  // 5. Índice automático
+  {
+    const f = [];
+    if (!tocFound) f.push('No hay índice automático. Usa Insertar → Índice (escribirlo a mano no vale).');
+    else if (tocPage !== 2) f.push(`El índice está en la página ${tocPage}; tiene que ocupar la página 2, después de la portada.`);
+    add('5', 'Índice automático', f);
+  }
+  // 6. Índice actualizado
+  {
+    const f = [];
+    if (!tocFound) f.push('Primero inserta el índice.');
+    else {
+      const esperado = heads.map(h => h.n);
+      const tiene = tocEntries.map(e => e.t);
+      const faltan = heads.filter(h => !tiene.includes(h.n)).map(h => h.text.replace(ZW, '').trim());
+      const sobran = tocEntries.filter(e => !esperado.includes(e.t)).length;
+      if (faltan.length) f.push(`En el índice no aparece: ${faltan.slice(0, 4).map(s => '«' + s + '»').join(', ')}${faltan.length > 4 ? '…' : ''}. Pulsa el botón de actualizar del índice.`);
+      else if (sobran) f.push('El índice tiene entradas que ya no están en el documento. Pulsa el botón de actualizar del índice.');
+      else if (esperado.join('|') !== tiene.join('|')) f.push('El orden del índice no coincide con el del documento. Pulsa el botón de actualizar del índice.');
+    }
+    add('6', 'Índice actualizado', f);
+  }
+  // 7. Números del índice
+  {
+    const f = [];
+    if (!tocFound || !tocEntries.length) f.push('Primero inserta el índice.');
+    else if (tocEntries.some(e => e.num === null)) f.push('El índice no tiene números de página. Elige el estilo de índice «Con números de página».');
+    else {
+      let malo = null;
+      for (const h of heads) {
+        const e = tocEntries.find(x => x.t === h.n);
+        if (e && e.num < h.page) { malo = [h.text.replace(ZW, '').trim(), e.num, h.page]; break; }
+      }
+      const nums = tocEntries.map(e => e.num);
+      if (malo) f.push(`El índice dice que «${malo[0]}» está en la página ${malo[1]}, pero está en la ${malo[2]}. Actualiza el índice.`);
+      else if (nums.some((n, i) => i && n < nums[i - 1])) f.push('Los números del índice no van en orden. Actualiza el índice.');
+    }
+    add('7', 'Números del índice', f);
+  }
+  // 8. Números de página
+  {
+    const parts = Object.keys(files).filter(k => /^word\/(footer|header)\d*\.xml$/.test(k)).map(k => files[k]).join('');
+    const ok = /instrText[^>]*>\s*PAGE\b/.test(parts) || /w:instr="\s*PAGE\b/.test(parts);
+    add('8', 'Números de página', ok ? [] : ['No hay número de página en el pie. Usa Insertar → Números de página.']);
+  }
+  // 9. Orden de las secciones
+  {
+    const f = [];
+    const c = content.findIndex(p => p.lvl === 1 && p.n === norm('Copias de seguridad'));
+    const r = content.findIndex(p => p.lvl === 1 && p.n === norm('Redes sociales'));
+    if (c < 0 || r < 0) f.push('No encuentro las secciones «Copias de seguridad» y «Redes sociales» con estilo «Título 1».');
+    else if (c > r) f.push('«Copias de seguridad» tiene que ir antes de «Redes sociales». Muévela con su contenido.');
+    else {
+      const k = content.findIndex(p => p.n === norm('La regla 3-2-1'));
+      if (k < c || k > r) f.push('El contenido de «Copias de seguridad» no se ha movido con su título.');
+    }
+    add('9', 'Orden de las secciones', f);
+  }
+  // 10. Mi compromiso digital
+  {
+    const f = [];
+    const i = content.findIndex(p => p.lvl === 1 && p.n.includes('mi compromiso digital'));
+    if (i < 0) f.push('Falta la sección «Mi compromiso digital» con estilo «Título 1».');
+    else {
+      const resto = content.slice(i + 1).filter(p => p.n && p.lvl === 0);
+      const lista = resto.filter(p => p.list);
+      const words = resto.map(p => p.text).join(' ').split(/\s+/).filter(Boolean).length;
+      if (content.slice(i + 1).some(p => p.lvl === 1)) f.push('«Mi compromiso digital» tiene que ser la última sección.');
+      if (lista.length < 3) f.push('Escribe al menos 3 compromisos en una lista numerada.');
+      else if (words < 25) f.push('Desarrolla un poco más tus compromisos (al menos 25 palabras en total).');
+    }
+    add('10', 'Mi compromiso digital', f);
+  }
+  // Voluntario: portada sin número
+  {
+    const ok = /<w:titlePg(\s|\/|>)/.test(xml) && !/<w:titlePg w:val="(0|false)"/.test(xml);
+    add('V', 'Reto voluntario · Portada sin número', ok ? [] : ['La portada muestra número de página. En las opciones de Números de página, desmarca «Mostrar en la primera página».']);
+  }
+  return res;
+}
+
+const MIS = [
+  ['1','Portada','Título con estilo Título, tu nombre y la portada sola en la página 1',1],
+  ['2','Títulos de sección','Las 7 secciones con estilo Título 1',1],
+  ['3','Subapartados','Los 12 subapartados con estilo Título 2',1],
+  ['4','Saltos de página','Cada sección empieza en una página nueva',1],
+  ['5','Índice automático','Insertado con Insertar → Índice, en la página 2',1],
+  ['6','Índice actualizado','El índice coincide con los títulos actuales del documento',1],
+  ['7','Números del índice','El índice tiene números de página correctos',1],
+  ['8','Números de página','Número de página en el pie',1],
+  ['9','Orden de las secciones','«Copias de seguridad» antes de «Redes sociales»',1],
+  ['10','Mi compromiso digital','Tu sección final con al menos 3 compromisos',1],
+  ['V','Reto voluntario · Portada sin número','La portada no muestra número de página',1]
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let intentos = 0;
+function pintar(res) {
+  const by = {}; (res || []).forEach(r => by[r.id] = r);
+  $('splits').innerHTML = MIS.map(([id, nm, desc, pts]) => {
+    const r = by[id];
+    const cls = (r ? (r.ok ? 'ok' : 'ko') : '') + (id === 'V' ? ' extra' : '');
+    const icon = r ? (r.ok ? '✓' : '✗') : esc(id);
+    let dt = r && !r.ok ? '<ul>' + r.fallos.map(f => '<li>' + esc(f) + '</li>').join('') + '</ul>' : esc(desc);
+    if (r && r.extra && r.extra.some(d => d[1])) dt += '<div class="data">' + r.extra.map(([k, v]) => '<span>' + esc(k) + ':</span> ' + esc(v || '—')).join(' · ') + '</div>';
+    const tag = id === 'V' ? 'Voluntaria' : '';
+    return `<li class="${cls}"><div class="ico">${icon}</div><div><div class="nm">${id === 'V' ? '' : esc(id) + '. '}${esc(nm)}</div><div class="dt">${dt}</div></div><div class="pt">${tag}</div></li>`;
+  }).join('');
+}
+pintar();
+async function corregirArchivo(file) {
+  $('msg').textContent = '';
+  const nombre = $('name').value.trim();
+  if (!nombre) { $('msg').textContent = 'Escribe primero tu nombre y apellidos.'; $('name').focus(); return; }
+  if (!/\.docx$/i.test(file.name)) { $('msg').textContent = 'El archivo tiene que ser .docx (Archivo → Descargar → Microsoft Word).'; return; }
+  try {
+    const zip = await JSZip.loadAsync(file);
+    const files = {};
+    for (const n of Object.keys(zip.files)) if (/\.(xml|rels)$/.test(n)) files[n] = await zip.files[n].async('string');
+    if (!files['word/document.xml']) throw new Error('sin document.xml');
+    const res = corregirIndice(files, DOMParser);
+    intentos++;
+    pintar(res);
+    const gate = res.find(r => r.id === '0');
+    const oblig = res.filter(r => /^\d+$/.test(r.id) && r.id !== '0');
+    const hechas = oblig.filter(r => r.ok).length;
+    $('pts').innerHTML = hechas + '<small> / ' + oblig.length + '</small>';
+    $('bar').style.width = (hechas / oblig.length * 100) + '%';
+    const hora = new Date().toLocaleTimeString('es-ES');
+    $('meta').textContent = `Intento ${intentos} · ${hora}`;
+    $('gate').textContent = gate.ok ? '' : gate.fallos[0];
+    $('gate').hidden = gate.ok;
+    if (hechas === oblig.length && gate.ok) {
+      $('st').textContent = '¡Todas las misiones obligatorias superadas!';
+      $('wintxt').textContent = `${nombre} · ${hora} · Entrega tu documento en Classroom`;
+      $('win').classList.add('show');
+    } else {
+      $('st').textContent = 'Misiones obligatorias superadas';
+      $('win').classList.remove('show');
+    }
+  } catch (e) {
+    $('msg').textContent = 'No he podido leer el archivo. Descárgalo otra vez desde Google Docs como .docx.';
+  }
+}
+const drop = $('drop'), inp = $('file');
+drop.addEventListener('click', () => inp.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
+inp.addEventListener('change', () => { if (inp.files[0]) corregirArchivo(inp.files[0]); inp.value = ''; });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) corregirArchivo(f); });
+}
+</script>
+</body>
+</html>
