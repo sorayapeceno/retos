@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validador · Christmas card</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#10241b;--card:#fffaf2;--ink:#1f2a24;--mute:#6b746e;--red:#b3261e;--green:#1e6b43;--gold:#c99a2e;--line:#e8dfd0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);background-image:radial-gradient(circle at 20% 10%,rgba(255,255,255,.08) 0 2px,transparent 3px),radial-gradient(circle at 70% 30%,rgba(255,255,255,.06) 0 2px,transparent 3px),radial-gradient(circle at 40% 70%,rgba(255,255,255,.07) 0 1.5px,transparent 2.5px);background-size:140px 140px,190px 190px,110px 110px;min-height:100vh}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 40px}
+header{color:#fff;margin-bottom:22px}
+header .kicker{color:var(--gold);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px}
+header h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(28px,4vw,42px);margin:6px 0 6px;font-weight:700}
+header p{margin:0;color:#cfe0d6;max-width:62ch;line-height:1.5}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px;align-items:start}
+.card{background:var(--card);border-radius:14px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+label{font-weight:600;display:block;margin-bottom:6px}
+input[type=text]{width:100%;padding:11px 12px;font-size:16px;border:1.5px solid var(--line);border-radius:9px;background:#fff}
+input[type=text]:focus{outline:2px solid var(--green);border-color:transparent}
+.drop{margin-top:16px;border:2px dashed #c9bda8;border-radius:12px;padding:26px 16px;text-align:center;cursor:pointer;background:#fff;transition:.15s}
+.drop:hover,.drop.on,.drop:focus{border-color:var(--red);background:#fff5f3;outline:none}
+.drop b{display:block;font-size:17px;margin-bottom:4px}
+.drop span{color:var(--mute);font-size:14px}
+.how{margin:16px 0 0;padding-left:20px;color:var(--mute);font-size:14px;line-height:1.6}
+.how b{color:var(--ink)}
+#msg{color:var(--red);font-weight:600;min-height:1.2em;margin-top:10px}
+.score{display:flex;align-items:baseline;gap:10px;justify-content:space-between;flex-wrap:wrap}
+#pts{font-family:Georgia,serif;font-size:44px;font-weight:700;color:var(--green)}
+#pts small{font-size:20px;color:var(--mute)}
+#st{font-weight:600}
+.barra{height:12px;background:#efe6d6;border-radius:99px;overflow:hidden;margin:10px 0 4px}
+#bar{height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--gold),var(--green));transition:width .5s}
+#meta{color:var(--mute);font-size:13px}
+ul.mis{list-style:none;margin:16px 0 0;padding:0}
+ul.mis li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+ul.mis li .ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px}
+ul.mis li.ok .ic{background:var(--green)}
+ul.mis li.ko .ic{background:var(--red)}
+ul.mis li.vol.ko .ic{background:#b7ad9c}
+ul.mis li .n{font-weight:650}
+ul.mis li .d{color:var(--mute);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+ul.mis li.vol .n::after{content:" · voluntaria";font-weight:400;color:var(--mute);font-size:13px}
+.empty{color:var(--mute);text-align:center;padding:30px 10px}
+#win{display:none;margin-top:16px;border-radius:12px;padding:16px;background:linear-gradient(135deg,var(--red),#8e1b15);color:#fff;text-align:center}
+#win.show{display:block;animation:pop .4s ease}
+#win h2{margin:0 0 4px;font-family:Georgia,serif;font-size:26px}
+#win p{margin:0;color:#ffe9e5}
+@keyframes pop{from{transform:scale(.95);opacity:0}to{transform:none;opacity:1}}
+footer{color:#9fb8aa;font-size:12px;margin-top:20px;text-align:center}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">Digitalización · 4.º ESO</div>
+  <h1>Validador del christmas</h1>
+  <p>Sube tu christmas y comprueba misión a misión qué te falta. Puedes probar todas las veces que quieras: tu archivo no sale de este ordenador.</p>
+</header>
+<div class="grid">
+  <section class="card">
+    <label for="name">Tu nombre y apellidos</label>
+    <input type="text" id="name" autocomplete="off" placeholder="Ej.: Lucía Pérez Gómez">
+    <label for="enc" style="margin-top:14px">Tu número de encargo</label>
+    <select id="enc" style="width:100%;padding:11px 12px;font-size:15px;border:1.5px solid var(--line);border-radius:9px;background:#fff"><option value="">Elige tu número…</option><option value="1">1. un pingüino patinando sobre un lago helado</option><option value="2">2. un reno con bufanda tejiendo un jersey</option><option value="3">3. un muñeco de nieve tomando el sol en la playa</option><option value="4">4. un gato asomando de una caja de regalo</option><option value="5">5. un búho con gorro de Papá Noel en una rama nevada</option><option value="6">6. un perro decorando un árbol de Navidad</option><option value="7">7. un oso polar bebiendo chocolate caliente</option><option value="8">8. una casa de jengibre en mitad de un bosque</option><option value="9">9. un zorro durmiendo junto a una chimenea</option><option value="10">10. una ardilla abrazando una bola de Navidad</option><option value="11">11. un robot envolviendo regalos</option><option value="12">12. un dinosaurio enredado en luces de Navidad</option><option value="13">13. un trineo volando sobre un pueblo blanco andaluz</option><option value="14">14. un conejo haciendo un muñeco de nieve</option><option value="15">15. una tortuga con gorro de lana y bufanda</option><option value="16">16. un erizo dentro de un calcetín navideño</option><option value="17">17. un astronauta celebrando la Navidad en la Luna</option><option value="18">18. un panda comiendo turrón</option><option value="19">19. un tren de juguete cargado de regalos</option><option value="20">20. un cachorro de león con una corona de acebo</option><option value="21">21. una ballena rodeada de luces bajo el mar</option><option value="22">22. un caracol con un árbol de Navidad en el caparazón</option><option value="23">23. una abeja repartiendo regalos en flores nevadas</option><option value="24">24. un faro decorado con luces navideñas</option><option value="25">25. un globo aerostático lleno de regalos</option></select>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Elegir archivo .docx">
+      <b>Arrastra aquí tu archivo .docx</b>
+      <span>o haz clic para elegirlo</span>
+    </div>
+    <input type="file" id="file" accept=".docx" hidden>
+    <div id="msg" role="alert"></div>
+    <ol class="how">
+      <li>En Google Docs: <b>Archivo &gt; Descargar &gt; Microsoft Word (.docx)</b>.</li>
+      <li>Escribe tu nombre, elige tu número de encargo y sube el archivo.</li>
+      <li>Corrige lo que salga en rojo, descarga de nuevo y vuelve a subirlo.</li>
+      <li>Con las 10 misiones en verde, haz una captura: <b>Windows + Mayús + S</b>.</li>
+    </ol>
+  </section>
+  <section class="card">
+    <div class="score">
+      <div id="pts">–<small> / 10</small></div>
+      <div id="st">Esperando tu archivo…</div>
+    </div>
+    <div class="barra"><div id="bar"></div></div>
+    <div id="meta"></div>
+    <div id="win"><h2>¡Christmas validado!</h2><p id="wintxt"></p></div>
+    <ul class="mis" id="list"><li class="empty" style="display:block">Aquí aparecerán tus misiones.</li></ul>
+  </section>
+</div>
+<footer>IES Torre de los Guzmanes · Digitalización 4.º ESO</footer>
+</div>
+<script>
+const ENCARGOS = [["un pingüino patinando sobre un lago helado", "penguin"], ["un reno con bufanda tejiendo un jersey", "reindeer"], ["un muñeco de nieve tomando el sol en la playa", "snowman"], ["un gato asomando de una caja de regalo", "cat"], ["un búho con gorro de Papá Noel en una rama nevada", "owl"], ["un perro decorando un árbol de Navidad", "dog"], ["un oso polar bebiendo chocolate caliente", "bear"], ["una casa de jengibre en mitad de un bosque", "gingerbread"], ["un zorro durmiendo junto a una chimenea", "fox"], ["una ardilla abrazando una bola de Navidad", "squirrel"], ["un robot envolviendo regalos", "robot"], ["un dinosaurio enredado en luces de Navidad", "dinosaur"], ["un trineo volando sobre un pueblo blanco andaluz", "sleigh"], ["un conejo haciendo un muñeco de nieve", "rabbit"], ["una tortuga con gorro de lana y bufanda", "turtle"], ["un erizo dentro de un calcetín navideño", "hedgehog"], ["un astronauta celebrando la Navidad en la Luna", "astronaut"], ["un panda comiendo turrón", "panda"], ["un tren de juguete cargado de regalos", "train"], ["un cachorro de león con una corona de acebo", "lion"], ["una ballena rodeada de luces bajo el mar", "whale"], ["un caracol con un árbol de Navidad en el caparazón", "snail"], ["una abeja repartiendo regalos en flores nevadas", "bee"], ["un faro decorado con luces navideñas", "lighthouse"], ["un globo aerostático lleno de regalos", "balloon"]];
+const HUELLAS = [2400713081, 1287457470, 981181599, 4238647172];
+// Corrector del christmas. files: { 'word/document.xml', 'word/_rels/document.xml.rels', ... }, encargo: número 1..25
+function corregir(files, DOMParserCtor, encargo) {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const xml = files['word/document.xml'];
+  const rels = files['word/_rels/document.xml.rels'] || '';
+  const dom = new DOMParserCtor().parseFromString(xml, 'application/xml');
+  const ga = (el, n) => el.getAttributeNS(W, n) || el.getAttribute('w:' + n) || '';
+  const sinTilde = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const rf = dom.getElementsByTagNameNS(W, 'rFonts');
+
+  const pars = [];
+  const ps = dom.getElementsByTagNameNS(W, 'p');
+  for (let i = 0; i < ps.length; i++) {
+    let t = '';
+    const ts = ps[i].getElementsByTagNameNS(W, 't');
+    for (let j = 0; j < ts.length; j++) t += ts[j].textContent;
+    t = t.replace(/\s+/g, ' ').trim();
+    if (t) pars.push(t);
+  }
+  const todo = pars.join('\n');
+
+  // Etiquetas: líneas «Imagen:», «Sonido:», «Prompt:» no cuentan como mensaje
+  const esEtiqueta = p => /^(imagen|image|sonido|sound|prompt|fuente)\s*:/i.test(sinTilde(p));
+  const iPrompt = pars.findIndex(p => /^prompt\s*:/i.test(p));
+  const prompt = iPrompt >= 0 ? pars.slice(iPrompt).join(' ').replace(/^prompt\s*:\s*/i, '') : '';
+  const mensaje = (iPrompt >= 0 ? pars.slice(0, iPrompt) : pars).filter(p => !esEtiqueta(p));
+
+  const EN = new Set('the and you to of a in is i my your we for with this that are it be have wish merry happy year dear hope so all will was were our us love thank thanks christmas new see always very best friend friends family time together when because me can much many'.split(' '));
+  const ES = new Set('de la que el en y los las un una por con para te me mi tu es este esta muy pero nos os del al lo se como mas año ano feliz navidad deseo querido querida gracias todo'.split(' '));
+  let enW = 0; const enPars = [];
+  for (const p of mensaje) {
+    const words = sinTilde(p).match(/[a-zñ']+/g) || [];
+    let e = 0, n = 0;
+    for (const w of words) { if (ES.has(w)) e++; if (EN.has(w)) n++; }
+    if (n > e && n > 0) { enW += words.length; enPars.push(p); }
+  }
+  const textoEn = enPars.join('\n');
+
+  // Página
+  const secs = dom.getElementsByTagNameNS(W, 'sectPr');
+  let horizontal = false;
+  for (let i = 0; i < secs.length; i++) {
+    const sz = secs[i].getElementsByTagNameNS(W, 'pgSz')[0];
+    if (!sz) continue;
+    const w = +ga(sz, 'w'), h = +ga(sz, 'h');
+    if (ga(sz, 'orient') === 'landscape' || (w && h && w > h)) horizontal = true;
+  }
+  const bg = dom.getElementsByTagNameNS(W, 'background')[0];
+  let color = bg ? ga(bg, 'color').toUpperCase() : '';
+  let fondoOk = false, fondoTxt = 'El documento no tiene color de página (sigue en blanco).';
+  if (/^[0-9A-F]{6}$/.test(color) && color !== 'FFFFFF') {
+    const r = parseInt(color.slice(0, 2), 16) / 255, g = parseInt(color.slice(2, 4), 16) / 255, b = parseInt(color.slice(4), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, s = mx ? d / mx : 0;
+    let hue = 0;
+    if (d) hue = mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+    if (hue < 0) hue += 360;
+    fondoOk = ((hue <= 25 || hue >= 330) && s > 0.35) || (hue >= 80 && hue <= 170 && s > 0.3) || (hue > 30 && hue < 60 && s > 0.4) || mx < 0.3;
+    fondoTxt = fondoOk ? `Color de página #${color}: ¡muy navideño!` : `Color de página #${color}. No parece navideño: prueba rojo, verde, dorado u oscuro.`;
+  }
+  const nImg = (xml.match(/<pic:pic\b/g) || []).length + (xml.match(/<v:imagedata\b/g) || []).length;
+
+  // Etiqueta de la imagen
+  const lineaImg = pars.find(p => /^(imagen|image)\s*:/i.test(sinTilde(p)));
+  const imgOk = !!lineaImg && /(gemini|\bia\b|inteligencia artificial|generada|generated|\bai\b)/.test(sinTilde(lineaImg));
+
+  // Saludo y encargo
+  const saludo = enPars.find(p => /^(dear|hi|hello)\s+\S+/i.test(p));
+  const ENC = ENCARGOS[encargo - 1];
+  let encOk = false;
+  if (ENC) {
+    const kw = ENC[1];
+    encOk = new RegExp('\\b' + kw + '(e?s)?\\b', 'i').test(sinTilde(textoEn));
+  }
+
+  // Sonido: enlace a Drive + línea de atribución
+  const enlaceDrive = /Target="https?:\/\/(drive|docs)\.google\.com[^"]*"/i.test(rels) || /(drive|docs)\.google\.com\/file/i.test(todo);
+  const lineaSon = pars.find(p => /^(sonido|sound)\s*:/i.test(sinTilde(p)));
+  const sonAtrib = !!lineaSon && /(pixabay|licencia|license|cc[\s-]?by|cc0|dominio publico|freesound)/.test(sinTilde(lineaSon));
+
+  // Prompt
+  const promptW = (sinTilde(prompt).match(/[a-zñ]+/g) || []).length;
+
+  // Texto propio
+  const fnv = w => { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(w)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+  const HT = new Set(HUELLAS);
+  const tk = (sinTilde(mensaje.join(' ')).match(/[a-zñ]+/g) || []);
+  const testigo = tk.some((w, i) => HT.has(fnv(w)) || (i + 1 < tk.length && HT.has(fnv(w + tk[i + 1]))));
+  const markdown = mensaje.some(p => /\*\*[^*]+\*\*|^#{1,4}\s|^```/.test(p));
+  const FCHAT = /^(ui-sans-serif|ui-serif|system-ui|-apple-system|blinkmacsystemfont|sohne|söhne|segoe ui|helvetica neue|google sans|google sans text|anthropic sans|styrene|copernicus|tiempos|tiempos text)$/i;
+  // Fuentes de chat solo en los párrafos del mensaje (el prompt puede venir pegado de Gemini)
+  let fchat = false;
+  for (let i = 0; i < ps.length; i++) {
+    let t = '';
+    const ts = ps[i].getElementsByTagNameNS(W, 't');
+    for (let j = 0; j < ts.length; j++) t += ts[j].textContent;
+    t = t.replace(/\s+/g, ' ').trim();
+    if (!t || !mensaje.includes(t)) continue;
+    const fs = ps[i].getElementsByTagNameNS(W, 'rFonts');
+    for (let k = 0; k < fs.length; k++) for (const a of ['ascii', 'hAnsi']) { const f = ga(fs[k], a); if (f && FCHAT.test(f.trim())) fchat = true; }
+  }
+  const pegado = testigo || markdown || fchat;
+  const T = [
+    [/[Mm]erry christmas/, '«christmas» → «Christmas»'],
+    [/[Hh]appy new year/, '«new year» → «New Year»'],
+    [/\btheir (is|are)\b/i, '«their are» → «there are»'],
+    [/\byour (the|so|my|a|an|very)\b/i, '«your the» → «you\'re the»'],
+    [/\bto much\b/i, '«to much» → «too much»'],
+    [/\bsay you\b/i, '«say you» → «tell you»'],
+    [/\bsee you the next\b/i, '«see you the next year» → «see you next year»'],
+    [/\bi hope you have a nice christmases\b/i, '«christmases» → «Christmas»'],
+  ];
+  const fallos = T.filter(([re]) => re.test(textoEn)).map(([, m]) => m);
+
+  // Fuente navideña (voluntaria)
+  const FUENTES = ['Mountains of Christmas', 'Snowburst One', 'Berkshire Swash', 'Great Vibes', 'Henny Penny', 'Emilys Candy', 'Fontdiner Swanky', 'Dancing Script', 'Lobster', 'Pacifico', 'Satisfy', 'Sacramento', 'Parisienne', 'Kaushan Script', 'Cookie', 'Amatic SC', 'Caveat'];
+  const usadas = new Set();
+  for (let i = 0; i < rf.length; i++) for (const a of ['ascii', 'hAnsi', 'cs']) { const f = ga(rf[i], a); if (f) usadas.add(f); }
+  const fuente = FUENTES.find(f => usadas.has(f));
+
+  const R = [];
+  const m = (id, nombre, ok, detalle) => R.push({ id, nombre, ok, detalle });
+  m('1', 'Página horizontal', horizontal, horizontal ? 'La página está en horizontal.' : 'La página está en vertical. Archivo > Configuración de página > Horizontal.');
+  m('2', 'Fondo navideño', fondoOk, fondoTxt);
+  m('3', 'Imagen creada con IA', nImg >= 1, nImg >= 1 ? `He encontrado ${nImg} imagen(es).` : 'No hay ninguna imagen. Insertar > Imagen > Subir desde el ordenador.');
+  m('4', 'Imagen etiquetada', imgOk, imgOk ? `«${lineaImg.slice(0, 60)}»` : 'Falta la línea «Imagen: generada con Gemini (IA)» debajo de la imagen.');
+  m('5', 'Saludo en inglés', !!saludo, saludo ? `«${saludo.slice(0, 50)}…»` : 'El mensaje debe empezar por «Dear» + nombre.');
+  m('6', 'Mensaje en inglés (30 palabras)', enW >= 30, `He contado unas ${enW} palabras en inglés.`);
+  m('7', 'Tu encargo en el mensaje', encOk, !ENC ? 'Elige arriba tu número de encargo.' : encOk ? `Tu mensaje menciona «${ENC[1]}». ¡Bien!` : `Tu encargo es ${ENC[0]}. Tu mensaje en inglés tiene que nombrarlo (pista: «${ENC[1]}»).`);
+  m('8', 'Sonido enlazado', enlaceDrive && sonAtrib, !enlaceDrive ? 'No encuentro el enlace a tu sonido de Drive (Ctrl + K).' : sonAtrib ? 'Enlace al sonido y atribución correctos.' : 'Falta la línea «Sonido: autor, Pixabay, licencia».');
+  m('9', 'Prompt guardado', promptW >= 20, iPrompt < 0 ? 'Falta la línea «Prompt:» con el texto que le diste a Gemini.' : promptW >= 20 ? `Tu prompt tiene ${promptW} palabras.` : `Tu prompt tiene ${promptW} palabras: usa la fórmula rol, tarea, formato y comprobación (20 o más).`);
+  m('10', 'Texto propio y sin errores típicos', enW > 0 && !pegado && fallos.length === 0,
+    pegado ? 'Tu texto tiene restos de haberlo copiado de otra web o de un chat (palabras o formato que no son tuyos). Bórralo y escríbelo tú directamente en el documento.'
+    : fallos.length ? 'Revisa: ' + fallos.join(' · ') : 'Texto escrito por ti y sin los errores típicos. ¡Bien!');
+  m('B1', 'Fuente navideña (voluntaria)', !!fuente, fuente ? `Usas «${fuente}». ¡Qué estilo!` : 'Voluntaria: usa una fuente de «Más fuentes», por ejemplo Mountains of Christmas.');
+  return R;
+}
+
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let intentos = 0;
+function pintar(res) {
+  $('list').innerHTML = res.map(r => {
+    const vol = /^B/.test(r.id);
+    return `<li class="${r.ok ? 'ok' : 'ko'}${vol ? ' vol' : ''}"><div class="ic">${r.ok ? '✓' : (vol ? '·' : '✗')}</div><div><div class="n">${vol ? '' : r.id + '. '}${esc(r.nombre.replace(' (voluntaria)', ''))}</div><div class="d">${esc(r.detalle)}</div></div></li>`;
+  }).join('');
+}
+async function corregirArchivo(file) {
+  $('msg').textContent = '';
+  const nombre = $('name').value.trim();
+  if (nombre.split(/\s+/).length < 2) { $('msg').textContent = 'Escribe primero tu nombre y apellidos.'; $('name').focus(); return; }
+  if (!$('enc').value) { $('msg').textContent = 'Elige primero tu número de encargo.'; $('enc').focus(); return; }
+  if (!/\.docx$/i.test(file.name)) { $('msg').textContent = 'El archivo tiene que ser .docx (Archivo > Descargar > Microsoft Word).'; return; }
+  try {
+    const zip = await JSZip.loadAsync(file);
+    const files = {};
+    for (const n of Object.keys(zip.files)) if (/\.(xml|rels)$/.test(n)) files[n] = await zip.files[n].async('string');
+    if (!files['word/document.xml']) throw new Error('sin document.xml');
+    const res = corregir(files, DOMParser, +$('enc').value);
+    intentos++;
+    pintar(res);
+    const oblig = res.filter(r => /^\d+$/.test(r.id));
+    const hechas = oblig.filter(r => r.ok).length;
+    const vol = res.filter(r => /^B/.test(r.id) && r.ok).length;
+    $('pts').innerHTML = hechas + '<small> / ' + oblig.length + '</small>';
+    $('bar').style.width = (hechas / oblig.length * 100) + '%';
+    const ahora = new Date();
+    const cuando = ahora.toLocaleDateString('es-ES') + ' ' + ahora.toLocaleTimeString('es-ES');
+    $('meta').textContent = `${nombre} · ${file.name} · Intento ${intentos} · ${cuando}`;
+    if (hechas === oblig.length) {
+      $('st').textContent = vol ? `¡Todo superado + ${vol} voluntaria(s)!` : '¡Todas las misiones superadas!';
+      $('wintxt').textContent = `${nombre} · ${cuando} · Encargo ${$('enc').value} · Haz la captura y entrégala con el enlace de tu Site`;
+      $('win').classList.add('show');
+    } else {
+      $('st').textContent = `Te faltan ${oblig.length - hechas} misión(es)`;
+      $('win').classList.remove('show');
+    }
+  } catch (e) {
+    $('msg').textContent = 'No he podido leer el archivo. Descárgalo otra vez desde Google Docs como .docx.';
+  }
+}
+const drop = $('drop'), inp = $('file');
+drop.addEventListener('click', () => inp.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
+inp.addEventListener('change', () => { if (inp.files[0]) corregirArchivo(inp.files[0]); inp.value = ''; });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) corregirArchivo(f); });
+}
+</script>
+</body>
+</html>
